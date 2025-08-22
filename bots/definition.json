@@ -1,0 +1,196 @@
+{
+  "name": "c8fe1758-84f5-4b59-ae93-8a89522fd038",
+  "id": "/providers/Microsoft.Flow/flows/c8fe1758-84f5-4b59-ae93-8a89522fd038",
+  "type": "Microsoft.Flow/flows",
+  "properties": {
+    "apiId": "/providers/Microsoft.PowerApps/apis/shared_logicflows",
+    "displayName": "Save Office 365 email attachments to specified OneDrive for Business folder",
+    "definition": {
+      "metadata": {
+        "workflowEntityId": null,
+        "processAdvisorMetadata": null,
+        "flowChargedByPaygo": null,
+        "flowclientsuspensionreason": "None",
+        "flowclientsuspensiontime": null,
+        "flowclientsuspensionreasondetails": null,
+        "creator": {
+          "id": "12add9cc-f3dc-46e7-90dd-d0421134ad57",
+          "type": "User",
+          "tenantId": "189de737-c93a-4f5a-8b68-6f4ca9941912"
+        },
+        "provisioningMethod": "FromDefinition",
+        "failureAlertSubscription": true,
+        "clientLastModifiedTime": "2025-06-19T13:20:02.6754136Z",
+        "connectionKeySavedTimeKey": "2025-06-19T13:20:02.6754136Z",
+        "creationSource": "Portal",
+        "modifiedSources": "Portal"
+      },
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        }
+      },
+      "triggers": {
+        "On_new_email": {
+          "splitOn": "@triggerOutputs()?['body/value']",
+          "metadata": {
+            "operationMetadataId": "c036da38-c396-402c-8309-7568c10ec977"
+          },
+          "type": "OpenApiConnectionNotification",
+          "inputs": {
+            "parameters": {
+              "includeAttachments": false,
+              "importance": "Any",
+              "fetchOnlyWithAttachment": false,
+              "folderPath": "Inbox"
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+              "connectionName": "shared_office365",
+              "operationId": "OnNewEmailV3"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      },
+      "actions": {
+        "Condition": {
+          "actions": {
+            "Apply_to_each_attachment_from_specific_user": {
+              "foreach": "@triggerOutputs()?['body/attachments']",
+              "actions": {
+                "Create_file_when_condition_is_satisfied": {
+                  "runAfter": {
+                    "HTTP": [
+                      "Succeeded"
+                    ]
+                  },
+                  "metadata": {
+                    "operationMetadataId": "3c78f01d-b520-47ef-872b-acad8fdcccb6"
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "parameters": {
+                      "folderPath": "/Mail_Attachments/@{body('HTTP')?['folder_name']}/",
+                      "name": "@items('Apply_to_each_attachment_from_specific_user')?['name']",
+                      "body": "\n@{triggerOutputs()?['body/body']}"
+                    },
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_onedriveforbusiness",
+                      "connectionName": "shared_onedriveforbusiness",
+                      "operationId": "CreateFile"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runtimeConfiguration": {
+                    "contentTransfer": {
+                      "transferMode": "Chunked"
+                    }
+                  }
+                },
+                "HTTP": {
+                  "type": "Http",
+                  "inputs": {
+                    "uri": "http://krhcldemo.centralus.cloudapp.azure.com:5001/get-folder-name",
+                    "method": "POST",
+                    "headers": {
+                      "Content-Type": "application/json"
+                    },
+                    "body": {
+                      "subject": "@{triggerOutputs()?['body']['subject']}"
+                    }
+                  },
+                  "runtimeConfiguration": {
+                    "contentTransfer": {
+                      "transferMode": "Chunked"
+                    }
+                  }
+                }
+              },
+              "metadata": {
+                "operationMetadataId": "76d9c8ff-1d4e-48fa-832d-3c77ceac9e72"
+              },
+              "type": "Foreach"
+            }
+          },
+          "runAfter": {},
+          "else": {
+            "actions": {
+              "Apply_to_each_attachment": {
+                "foreach": "@triggerOutputs()?['body/attachments']",
+                "actions": {
+                  "Create_file_when_condition_is_not_satisfied": {
+                    "metadata": {
+                      "operationMetadataId": "a1233974-24aa-4cbe-9c1d-7827ca0a1d6a"
+                    },
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "parameters": {
+                        "folderPath": "/",
+                        "name": "@items('Apply_to_each_attachment')?['name']",
+                        "body": "@items('Apply_to_each_attachment')?['contentBytes']"
+                      },
+                      "host": {
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_onedriveforbusiness",
+                        "connectionName": "shared_onedriveforbusiness",
+                        "operationId": "CreateFile"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    },
+                    "runtimeConfiguration": {
+                      "contentTransfer": {
+                        "transferMode": "Chunked"
+                      }
+                    }
+                  }
+                },
+                "metadata": {
+                  "operationMetadataId": "c32690be-48a7-45ed-b48a-0472279060f0"
+                },
+                "type": "Foreach"
+              }
+            }
+          },
+          "expression": {
+            "contains": [
+              "@triggerOutputs()?['body/from']",
+              ""
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "ec38aee2-5c56-4912-9a9a-c26b243e4c36"
+          },
+          "type": "If"
+        }
+      },
+      "outputs": {}
+    },
+    "connectionReferences": {
+      "shared_office365": {
+        "connectionName": "shared-office365-4f8f5f82-000f-4829-a8e0-0c77c7fdf7cf",
+        "source": "Embedded",
+        "id": "/providers/Microsoft.PowerApps/apis/shared_office365",
+        "tier": "NotSpecified",
+        "apiName": "office365",
+        "isProcessSimpleApiReferenceConversionAlreadyDone": false
+      },
+      "shared_onedriveforbusiness": {
+        "connectionName": "shared-onedriveforbu-8aa8d6aa-d0f6-4678-9cb5-7195b48bc16e",
+        "source": "Embedded",
+        "id": "/providers/Microsoft.PowerApps/apis/shared_onedriveforbusiness",
+        "tier": "NotSpecified",
+        "apiName": "onedriveforbusiness",
+        "isProcessSimpleApiReferenceConversionAlreadyDone": false
+      }
+    },
+    "flowFailureAlertSubscribed": false,
+    "isManaged": false
+  }
+}
